@@ -237,5 +237,6 @@ and the deployed game passed the online checks above. The optional
 ReviewBot run failed because `REVIEW_BOT_TOKEN` was missing; this did
 not prevent deployment.
 
-This acceptance-record update still needs to be committed and pushed
-by the team. The two menu extensions remain future work.
+The online acceptance record was committed and pushed as
+`8ad1362c76e9ec28ccadb38eeaff0feb9dd2da05` and is available on GitHub.
+The two menu extensions remain future work.

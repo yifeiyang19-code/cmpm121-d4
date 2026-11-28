@@ -4,17 +4,66 @@
 class_name Session
 extends RefCounted
 
+enum State { WAITING, RUNNING, OVER }
+
+const NO_FOOD := Vector2i(-1, -1)
+
 var board: Board
 var dragon: Dragon
+var food := NO_FOOD
+var score := 0
+var state := State.WAITING
+var _rng := RandomNumberGenerator.new()
 
 
-func _init(grid_size: Vector2i) -> void:
+func _init(grid_size: Vector2i, rng_seed := 0) -> void:
 	board = Board.bordered(grid_size)
 	dragon = Dragon.new(grid_size)
+	_rng.seed = rng_seed
+	food = _free_cell()
 
 
-## One step of the rules. TODO for D4: food, growth, and collisions with the dragon's
-## own body and with solid tiles (board.is_solid). Each needs the dragon and something
-## else, which is why they go here rather than in Dragon.tick.
+## Submit a direction. The first accepted input starts the run;
+## input after a crash leaves the session unchanged.
+func steer(direction: Vector2i) -> void:
+	if state == State.OVER:
+		return
+	if state == State.WAITING and direction == -dragon.heading:
+		return
+	dragon.turn(direction)
+	state = State.RUNNING
+
+
+func has_food() -> bool:
+	return food != NO_FOOD
+
+
 func tick() -> void:
-	dragon.tick()
+	if state != State.RUNNING:
+		return
+	var next := dragon.next_head()
+	var eats := next == food
+	if board.is_solid(next) or _runs_into_body(next, eats):
+		state = State.OVER
+		return
+	dragon.tick(eats)
+	if eats:
+		score += 1
+		food = _free_cell()
+
+
+func _runs_into_body(next: Vector2i, eats: bool) -> bool:
+	var staying: Array[Vector2i] = dragon.body if eats else dragon.body.slice(0, -1)
+	return next in staying
+
+
+func _free_cell() -> Vector2i:
+	var free: Array[Vector2i] = []
+	for x in board.size.x:
+		for y in board.size.y:
+			var cell := Vector2i(x, y)
+			if not board.is_solid(cell) and cell not in dragon.body:
+				free.append(cell)
+	if free.is_empty():
+		return NO_FOOD
+	return free[_rng.randi_range(0, free.size() - 1)]

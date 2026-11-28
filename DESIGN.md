@@ -1,67 +1,212 @@
-# Design
+# Lantern Festival Dragon — Design
 
-Fill this in as you go. Your partner, future teammates, and the review bot read it
-to learn where your project is headed. Replace each _italic prompt_.
+**Team:** Yifei Jason Yang / Aayan Abudullah
 
 ## Target
 
-_One or two sentences: what is this creature, what does it eat, where does it live,
-and what should playing feel like?_
+A red-and-gold festival dragon moves through a temple courtyard,
+collecting peaches of immortality. Lanterns along its back give it
+a warm glow against the darker ground.
+
+Each peach adds one body segment and one point. Hitting a wall or
+the dragon's own body ends the run. We want the game to feel festive
+and deliberate: the challenge comes from planning a route as the
+dragon grows.
+
+The board is 48 × 48 cells. The dragon waits for a direction key
+before moving. After a crash, the player can press Enter or Space
+to return to a fresh run.
 
 ## Menu choices
 
-Two items from two different groups (see the D4 guide's "The menu" tab).
+Our planned extensions come from two different groups: Language and
+Content. Both are planned work rather than current game features.
 
-| Item | Group | Done when (in your words) |
+| Item | Group | Done when (in our words) |
 | --- | --- | --- |
-| _item_ | _group_ | _what you will be able to show_ |
-| _item_ | _group_ | _what you will be able to show_ |
+| Levels in text files | Language | We can play at least three temple courtyard layouts stored as text files in `levels/`. Each character represents one cell, and a documented legend maps characters to tile kinds. Adding another courtyard requires no code changes. Parser tests load every level and verify that the dragon starts on clear floor without overlapping walls. |
+| Sound as code | Content | A script generates three distinct sound effects: a chime when the dragon eats a peach, a percussion hit when it crashes, and a bell when a run starts. Signals from the rules core trigger playback in the app. The core remains independent of audio nodes. We can regenerate the sounds and hear all three during play. |
+
+The courtyard levels will change the routes available to the player
+while keeping the same movement and collision rules. The sounds
+will make eating, starting, and crashing easier to recognize.
 
 ## Words we use
 
-Each word your project uses, what it means, and where it lives in code. A few are
-already here from the starter; keep them accurate as you change things.
-
 | Word | Meaning | In code |
 | --- | --- | --- |
-| cell | one square of the grid | `Vector2i` |
-| session | one run at the game, from the first tick until it ends; owns the board and the dragon | `Session` in `core/session.gd` |
-| tick | one step of the rules; the dragon moves one cell | `Session.tick()`, `Dragon.tick()` |
-| tile kind | what a cell is made of, such as `floor` or `wall` | `Board.TILES`, `TILES` in `tools/build_art.py` |
-| piece | one model in the kit: head, straight, turn, tail | `Kit.Piece`, `PIECES` in `tools/build_art.py` |
-| _word_ | _meaning_ | _where_ |
+| cell | One square of the board | `Vector2i` |
+| board | The grid and the tile kind at each position | `Board` in `core/board.gd` |
+| tile kind | A category of ground with shared rules, such as floor or wall | `Board.TILES` |
+| dragon | The creature controlled by the player | `Dragon` in `core/dragon.gd` |
+| body | An ordered list of occupied cells, with the head first | `Dragon.body` |
+| piece | A head, straight body, turning body, or tail model | `Kit.Piece` and `PIECES` |
+| session | One run, including its board, dragon, food, score, and state | `Session` in `core/session.gd` |
+| tick | One discrete step of the rules | `Session.tick()` and `Dragon.tick()` |
+| food | One peach placed on an unoccupied floor cell | `Session.food` and the food model |
+| score | The number of peaches eaten during the current run | `Session.score` |
+| state | Whether a run is waiting, running, or over | `Session.State` |
+| steer | Submit a direction; an accepted first direction starts the run | `Session.steer()` |
+| crash | Attempting to enter a solid cell or a body cell that remains occupied | `Session.tick()` |
+| seed | The starting value used to reproduce random food placement | The seed passed to `Session` |
 
 ## Where things live
 
-_Where do the rules live, where does drawing happen, and how does an event get from
-one to the other in your project?_
+### Rules
+
+`core/` contains the rules and data.
+
+- `core/board.gd` stores tile kinds and answers whether a cell is solid.
+- `core/dragon.gd` handles movement, growth, and queued turns.
+- `core/session.gd` owns the board, dragon, food, score, and run state.
+  It decides when food is eaten and when a collision ends the run.
+- `core/kit.gd` chooses the model piece and rotation for each body cell.
+
+The rules do not depend on engine nodes, keyboard input, audio
+playback, or the screen.
+
+### Presentation and input
+
+`app/main.gd` receives keyboard events and passes directions to the
+session. It advances the session on a fixed tick interval and draws
+the resulting body, food, score, and status message.
+
+`app/stage.gd` handles the environment, lighting, ground, and model
+loading.
+
+At present, presentation reads the session's state after updates.
+For Sound as code, we plan to add core signals for run start, food
+collection, and crashes. The app will connect those signals to
+sound playback.
+
+### Generated assets
+
+`tools/build_art.py` creates the dragon, courtyard tiles, peach,
+and materials through Blender's Python API.
+
+`deno task art` generates:
+
+- `art/dragon_kit.glb`, which Godot loads and we commit.
+- `art/dragon_kit.blend`, which is generated for inspection and ignored by Git.
+
+We change the script and regenerate the assets rather than editing
+the generated GLB by hand.
+
+### Tests
+
+`tests/` checks the rules without opening a game window. The runner
+executes files ending in `_test.gd` and methods beginning with `test_`.
 
 ## Adding a tile kind
 
-_The steps a teammate would follow, naming your actual files._
+A teammate adding a tile kind should:
+
+1. Add its name and rule properties to `Board.TILES` in `core/board.gd`.
+2. Add a matching model builder in `tools/build_art.py`.
+3. Register the builder under the same name in the script's `TILES` registry.
+4. Arrange for the board to use that tile kind.
+5. Add tests for any new rule behavior.
+6. Run `deno task art` to regenerate the model kit.
+7. Inspect the tile in Godot and run `deno task ci`.
+
+Once text-file levels are implemented, also add a character to the
+level legend and document it. A new layout using existing tile kinds
+should then require only a new level file.
 
 ## Patterns, and what they bought us
 
-_Each pattern you used on purpose, where it is, and what it made easier (or harder).
-Where a SOLID principle explains why it helped (for example, open/closed: a new tile
-kind or powerup is added, not edited in), say which one._
+### Separation of rules and presentation
+
+The rules live in `core/`, while `app/` handles input and presentation.
+This lets us test collisions, growth, and food placement without a
+window.
+
+It also keeps responsibilities clear: the session decides whether
+the dragon crashed, and the app decides how to show that result.
+
+### Command queue
+
+`Dragon` queues direction changes and applies them on successive
+ticks. This preserves short key presses and handles two quick turns
+without applying both within the same movement step.
+
+The queue also rejects direct reversals and has a fixed maximum size.
+
+### Type Object
+
+`Board.TILES` describes tile kinds through data. Collision rules ask
+whether a tile is solid instead of checking a particular tile name.
+
+This makes another tile with existing behavior easier to add.
+A tile with genuinely new behavior may still require new rules.
+
+### Flyweight
+
+The app reuses the loaded meshes across body segments and ground
+instances. Each segment has its own position and rotation while
+sharing its model resource.
+
+### Scripted asset pipeline
+
+The model script is the source of the art. Regeneration makes model
+changes repeatable and keeps their construction visible in version
+control.
+
+The cost is that manual edits to generated output are not preserved
+by the next build.
 
 ## One idea we carried over
 
-_Pick one idea you used earlier this quarter in TypeScript (for example a Command queue,
-a core kept apart from the framework, data-driven content, or a boundary gate) and
-describe its transfer at three levels:_
+### The problem
 
-- _**The problem:** what goes wrong without it, in any engine or language._
-- _**The practice:** what we do about it, the same here as in our TypeScript Demos._
-- _**The mechanism:** how Godot, GDScript, or Blender does it, and what changed from
-  TypeScript (what got easier, what got harder, what we had to give up)._
+When game rules depend directly on keyboard input, scenes, and
+drawing, it becomes difficult to test them in isolation. A rule
+change may require launching the whole game just to check one case.
+
+### The practice
+
+Keep a small rules core apart from the presentation framework.
+Pass input into it and inspect its resulting state. Test behavior
+at that boundary.
+
+This is the same separation used in our earlier TypeScript work.
+
+### The Godot mechanism and what changed
+
+Here, the core uses plain GDScript classes extending `RefCounted`.
+The Godot app translates input events into session operations and
+turns session state into visible meshes and labels.
+
+The tests run through headless Godot rather than a TypeScript test
+runner. They still need the Godot executable, but they do not need
+a visible game window.
+
+Godot's vectors and model resources are useful for this project.
+However, scene-tree access must stay out of the core. The boundary
+check catches obvious violations, while code review is still needed
+to catch rules accidentally placed in the app.
 
 ## Sources we relied on
 
-Claims about how Godot or Blender behaves, checked against the documentation for the
-versions we run (Godot 4.7, Blender 5.2). Add a row when a decision depends on one.
+We use Godot 4.7 and Blender 5.2 references to match the project's
+tool versions.
 
-| Claim | Source (link) | How we checked it |
+| Claim or question | Source | How we checked it |
 | --- | --- | --- |
-| _what the tool does_ | _manual page or source file_ | _what we ran or looked at_ |
+| Lantern emission and strength across glTF export | [Blender 5.2 glTF exporter manual — Emissive](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html#emissive) | The script sets Lantern emission to `#ffb347` with strength `3.0`, and the model generation task succeeds. Visual confirmation of the exported material in Godot is not recorded. |
+
+## Current verification status
+
+- The art generation task succeeds.
+- GDScript formatting has been applied.
+- The full local CI task passes.
+- All 27 current rule tests pass.
+- The current game passes a short headless startup check.
+- Visual acceptance of corner connections, material appearance, and
+  the restart interface is unverified.
+- The two menu extensions are planned, not implemented.
+- Release status: local changes are uncommitted; the updated baseline
+  has not been verified on GitHub Pages.
+
+A passing local build does not by itself confirm that the deployed
+game is current or that its visual behavior has been checked.

@@ -12,32 +12,44 @@ const DIRECTIONS := {
 	"ui_right": Vector2i.RIGHT,
 }
 
-var session := Session.new(GRID)
+var session := Session.new(GRID, randi())
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
+var food := MeshInstance3D.new()
+var score_label := Label.new()
+var message_label := Label.new()
 var _clock := 0.0
 
 
 func _ready() -> void:
 	meshes = Stage.load_kit()
 	_build_stage()
+	_build_hud()
 	_draw_dragon()
+	_draw_food_and_score()
 
 
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
 func _unhandled_input(event: InputEvent) -> void:
+	if session.state == Session.State.OVER:
+		if event.is_action_pressed("ui_accept"):
+			_restart()
+		return
 	for action in DIRECTIONS:
 		if event.is_action_pressed(action):
-			session.dragon.turn(DIRECTIONS[action])
+			session.steer(DIRECTIONS[action])
+			_draw_food_and_score()
 
 
 func _process(delta: float) -> void:
-	_clock += delta
-	while _clock >= TICK_SECONDS:
+	if session.state == Session.State.RUNNING:
+		_clock += delta
+	while _clock >= TICK_SECONDS and session.state == Session.State.RUNNING:
 		_clock -= TICK_SECONDS
 		session.tick()
 		_draw_dragon()
+		_draw_food_and_score()
 	_follow(delta)
 
 
@@ -71,6 +83,39 @@ func _draw_dragon() -> void:
 		segment.mesh = meshes[Kit.Piece.keys()[placed[i][0]].to_lower()]
 		segment.position = _center(cell)
 		segment.rotation.y = placed[i][1] * PI / 2
+
+
+func _build_hud() -> void:
+	food.mesh = meshes["food"]
+	add_child(food)
+	var hud := CanvasLayer.new()
+	add_child(hud)
+	score_label.position = Vector2(16, 16)
+	hud.add_child(score_label)
+	message_label.position = Vector2(16, 44)
+	hud.add_child(message_label)
+
+
+func _draw_food_and_score() -> void:
+	food.visible = session.has_food()
+	food.position = _center(session.food)
+	score_label.text = "Score: %d" % session.score
+	match session.state:
+		Session.State.WAITING:
+			message_label.text = "Press an arrow key to start."
+		Session.State.RUNNING:
+			message_label.text = ""
+		Session.State.OVER:
+			message_label.text = (
+				"Crashed! Final score: %d. Press Enter or Space to play again." % session.score
+			)
+
+
+func _restart() -> void:
+	session = Session.new(GRID, randi())
+	_clock = 0.0
+	_draw_dragon()
+	_draw_food_and_score()
 
 
 func _center(cell: Vector2i) -> Vector3:

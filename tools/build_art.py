@@ -89,13 +89,16 @@ def srgb(hex_code):
 def make_materials():
     """One material per voxel character. Runs after reset_scene(), which would erase them."""
     PALETTE.update({
-        "#": pbr_material("Scales", "#2f9e5b", metallic=0.2, roughness=0.45),
+        "r": pbr_material("Lacquer", "#c41e3a", roughness=0.35),
         "*": pbr_material("Gold", "#f2bf3a", metallic=1.0, roughness=0.3),
         "e": pbr_material("Eye", "#ffb22e", emission="#ffa21a", strength=4.0),
-        "o": pbr_material("Ember", "#ff6a1a", emission="#ff4a08", strength=3.0),
-        "s": pbr_material("Stone", "#9e9883", roughness=0.85),
-        "t": pbr_material("Moss", "#6f8558", roughness=0.9),
-        "w": pbr_material("Brick", "#6b4d3d", roughness=0.9),
+        "l": pbr_material("Lantern", "#ffcf6b", emission="#ffb347", strength=3.0),
+        "s": pbr_material("Night Stone", "#5b6070", roughness=0.85),
+        "p": pbr_material("Petal", "#e7a3b8", roughness=0.7),
+        "w": pbr_material("Plaster", "#e8e2d4", roughness=0.9),
+        "k": pbr_material("Roof Tile", "#2b2f3a", roughness=0.6),
+        "q": pbr_material("Peach", "#f6a07a", roughness=0.5),
+        "g": pbr_material("Leaf", "#4f8a3c", roughness=0.8),
     })
 
 
@@ -125,61 +128,81 @@ def voxels(bm, layers, below_ground=0):
 
 def build_head(bm):
     voxels(bm, ["""
-        .##.
-        ####
-        ####
-        .##.
+        .rr.
+        rrrr
+        r**r
+        .**.
         """, """
-        ....
-        e##e
-        .##.
-        .##.
+        .rr.
+        erre
+        rrrr
+        .rr.
         """, """
-        ....
-        ....
         *..*
+        ....
+        .ll.
         ....
         """])
 
 
 def build_straight(bm):
     voxels(bm, ["""
-        .##.
-        .##.
-        .##.
-        .##.
+        .**.
+        .**.
+        .**.
+        .**.
         """, """
+        .rr.
+        .rr.
+        .rr.
+        .rr.
+        """, """
+        ..l.
         ....
-        .*..
+        ..l.
         ....
-        .*..
         """])
 
 
 def build_turn(bm):
     voxels(bm, ["""
         ....
-        .###
-        .###
-        .##.
+        .***
+        .***
+        .**.
+        """, """
+        ....
+        .rrr
+        .rrr
+        .rr.
+        """, """
+        ....
+        ..l.
+        ....
+        ....
         """])
 
 
 def build_tail(bm):
     voxels(bm, ["""
-        .##.
-        .##.
-        ..#.
-        ..o.
+        .**.
+        .**.
+        ..*.
+        ..l.
+        """, """
+        .rr.
+        .rr.
+        ..r.
+        ....
         """])
 
 
 def build_floor(bm):
     voxels(bm, ["""
-        ssst
-        stss
         ssss
-        tsss
+        spss
+        ssss
+        sssp
         """], below_ground=1)
 
 
@@ -189,7 +212,31 @@ def build_wall(bm):
         wwww
         wwww
         wwww
-        """] * 3)
+        """] * 2 + ["""
+        kkkk
+        kkkk
+        kkkk
+        kkkk
+        """])
+
+
+def build_food(bm):
+    voxels(bm, ["""
+        ....
+        .qq.
+        .qq.
+        ....
+        """, """
+        ....
+        .qq.
+        .qq.
+        ....
+        """, """
+        ....
+        ..g.
+        ....
+        ....
+        """])
 
 
 PIECES = {  # the dragon kit; the game finds each mesh by these names
@@ -201,6 +248,9 @@ PIECES = {  # the dragon kit; the game finds each mesh by these names
 TILES = {  # one entry per kind in core/board.gd's TILES; a new kind is one builder and one line
     "floor": build_floor,
     "wall": build_wall,
+}
+ITEMS = {
+    "food": build_food,
 }
 
 
@@ -237,7 +287,7 @@ def lay_out_kit(scene):
     """One row per registry, so a GLB viewer shows a tidy catalog instead of every piece
     stacked on the origin. Each mesh is still modeled around its own cell's center."""
     spacing = 1.5
-    for row, registry in enumerate([PIECES, TILES]):
+    for row, registry in enumerate([PIECES, TILES, ITEMS]):
         for column, (name, build) in enumerate(registry.items()):
             make_object(scene, name, build, location=(column * spacing, -row * spacing, 0))
 

@@ -193,7 +193,7 @@ tool versions.
 
 | Claim or question | Source | How we checked it |
 | --- | --- | --- |
-| Lantern emission and strength across glTF export | [Blender 5.2 glTF exporter manual — Emissive](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html#emissive) | The script sets Lantern emission to `#ffb347` with strength `3.0`, and the model generation task succeeds. Visual confirmation of the exported material in Godot is not recorded. |
+| Lantern emission and strength across glTF export | [Blender 5.2 glTF exporter manual — Emissive](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html#emissive) | The script sets Lantern emission to `#ffb347` with strength `3.0`, and the model generation task succeeds. During the deployed Godot web playtest on November 28, 2026, the exported lanterns visibly glowed. This confirms visible emission after export and import; the rendered intensity was not measured. |
 
 ## Current verification status
 
@@ -202,11 +202,40 @@ tool versions.
 - The full local CI task passes.
 - All 27 current rule tests pass.
 - The current game passes a short headless startup check.
-- Visual acceptance of corner connections, material appearance, and
-  the restart interface is unverified.
 - The two menu extensions are planned, not implemented.
-- Release status: local changes are uncommitted; the updated baseline
-  has not been verified on GitHub Pages.
 
-A passing local build does not by itself confirm that the deployed
-game is current or that its visual behavior has been checked.
+### Online acceptance — November 28, 2026
+
+The deployed [GitHub Pages game](https://yifeiyang19-code.github.io/cmpm121-d4/)
+was played in a browser with agent assistance.
+
+- Repeated 90-degree turns showed no obvious gaps, misalignment, or
+  overlapping pieces at the tested corners.
+- The red body, gold details, and lantern emission were visible in
+  the deployed game.
+- Eating a peach increased the score and added a body segment.
+- Hitting a wall stopped the run and displayed the final score and
+  restart instructions.
+- Both Enter and Space restarted the game, reset the score to zero,
+  and returned it to waiting for a direction key.
+- No browser console warnings or errors were captured during this test.
+
+Self-collision and entering the cell vacated by the tail were not
+retested online in this session; their evidence remains the passing
+local rule tests. The visual checks cover the observed play sequences,
+not every possible body arrangement.
+
+Two presentation improvements remain: the strong lantern glow washes
+out some detail, and part of the dragon can be clipped by the edge of
+a narrow browser window after restarting.
+
+### Release status
+
+The baseline was committed and pushed as
+`a472770b5828ed5935980f9e652f3a889e2df329`. Its Deploy workflow succeeded,
+and the deployed game passed the online checks above. The optional
+ReviewBot run failed because `REVIEW_BOT_TOKEN` was missing; this did
+not prevent deployment.
+
+This acceptance-record update still needs to be committed and pushed
+by the team. The two menu extensions remain future work.

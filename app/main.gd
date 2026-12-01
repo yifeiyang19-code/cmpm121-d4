@@ -12,18 +12,27 @@ const DIRECTIONS := {
 	"ui_right": Vector2i.RIGHT,
 }
 
-var session := Session.new(GRID, randi())
+var session: Session
+var levels := Level.files()
+var level_index := 0
+var level_name := ""
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
 var food := MeshInstance3D.new()
 var score_label := Label.new()
 var message_label := Label.new()
+var stage: Node3D
+var start_sound := AudioStreamPlayer.new()
+var eat_sound := AudioStreamPlayer.new()
+var crash_sound := AudioStreamPlayer.new()
 var _clock := 0.0
 
 
 func _ready() -> void:
 	meshes = Stage.load_kit()
+	_build_sounds()
+	_new_session()
 	_build_stage()
 	_build_hud()
 	_draw_dragon()
@@ -32,6 +41,9 @@ func _ready() -> void:
 
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_next_level_key(event) and session.state != Session.State.RUNNING:
+		_next_level()
+		return
 	if session.state == Session.State.OVER:
 		if event.is_action_pressed("ui_accept"):
 			_restart()
@@ -55,7 +67,7 @@ func _process(delta: float) -> void:
 
 ## Sky, light, and tiles live in app/stage.gd; the camera follows the head.
 func _build_stage() -> void:
-	add_child(Stage.new(session.board.tiles, meshes))
+	_show_board()
 	add_child(camera)
 	camera.position = _center(session.dragon.body[0]) + CAMERA_OFFSET
 
@@ -102,20 +114,69 @@ func _draw_food_and_score() -> void:
 	score_label.text = "Score: %d" % session.score
 	match session.state:
 		Session.State.WAITING:
-			message_label.text = "Press an arrow key to start."
+			message_label.text = (
+				"%s. Press an arrow key to start, or N for the next level." % level_name
+			)
 		Session.State.RUNNING:
-			message_label.text = ""
+			message_label.text = level_name
 		Session.State.OVER:
 			message_label.text = (
-				"Crashed! Final score: %d. Press Enter or Space to play again." % session.score
+				"Crashed! Final score: %d. Press Enter or Space to play again," % session.score
+				+ " or N for the next level."
 			)
 
 
 func _restart() -> void:
-	session = Session.new(GRID, randi())
-	_clock = 0.0
+	_new_session()
 	_draw_dragon()
 	_draw_food_and_score()
+
+
+func _next_level() -> void:
+	if levels.is_empty():
+		return
+	level_index = (level_index + 1) % levels.size()
+	_new_session()
+	_show_board()
+	_draw_dragon()
+	_draw_food_and_score()
+
+
+func _is_next_level_key(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	return key != null and key.pressed and not key.echo and key.keycode == KEY_N
+
+
+func _new_session() -> void:
+	var level: Level = null
+	level_name = "Open courtyard"
+	if not levels.is_empty():
+		level = Level.load_file(levels[level_index])
+		if level.error.is_empty():
+			level_name = "Level %d of %d: %s" % [level_index + 1, levels.size(), level.name]
+		else:
+			push_error(level.error)
+			level = null
+	session = Session.new(GRID, randi(), level)
+	session.started.connect(start_sound.play)
+	session.ate.connect(func(_cell: Vector2i) -> void: eat_sound.play())
+	session.crashed.connect(crash_sound.play)
+	_clock = 0.0
+
+
+func _show_board() -> void:
+	if stage:
+		stage.queue_free()
+	stage = Stage.new(session.board.tiles, meshes)
+	add_child(stage)
+
+
+func _build_sounds() -> void:
+	start_sound.stream = load("res://sounds/start.wav")
+	eat_sound.stream = load("res://sounds/eat.wav")
+	crash_sound.stream = load("res://sounds/crash.wav")
+	for player in [start_sound, eat_sound, crash_sound]:
+		add_child(player)
 
 
 func _center(cell: Vector2i) -> Vector3:

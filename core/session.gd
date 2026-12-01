@@ -4,6 +4,10 @@
 class_name Session
 extends RefCounted
 
+signal started
+signal ate(cell: Vector2i)
+signal crashed
+
 enum State { WAITING, RUNNING, OVER }
 
 const NO_FOOD := Vector2i(-1, -1)
@@ -16,28 +20,36 @@ var state := State.WAITING
 var _rng := RandomNumberGenerator.new()
 
 
-func _init(grid_size: Vector2i, rng_seed := 0) -> void:
-	board = Board.bordered(grid_size)
-	dragon = Dragon.new(grid_size)
+func _init(grid_size: Vector2i, rng_seed := 0, level: Level = null) -> void:
+	if level:
+		board = level.board
+		dragon = Dragon.new(level.board.size)
+		dragon.place(level.spawn)
+	else:
+		board = Board.bordered(grid_size)
+		dragon = Dragon.new(grid_size)
 	_rng.seed = rng_seed
 	food = _free_cell()
 
 
-## Submit a direction. The first accepted input starts the run;
-## input after a crash leaves the session unchanged.
 func steer(direction: Vector2i) -> void:
 	if state == State.OVER:
 		return
 	if state == State.WAITING and direction == -dragon.heading:
 		return
 	dragon.turn(direction)
-	state = State.RUNNING
+	if state == State.WAITING:
+		state = State.RUNNING
+		started.emit()
 
 
 func has_food() -> bool:
 	return food != NO_FOOD
 
 
+## One step of the rules. TODO for D4: food, growth, and collisions with the dragon's
+## own body and with solid tiles (board.is_solid). Each needs the dragon and something
+## else, which is why they go here rather than in Dragon.tick.
 func tick() -> void:
 	if state != State.RUNNING:
 		return
@@ -45,11 +57,13 @@ func tick() -> void:
 	var eats := next == food
 	if board.is_solid(next) or _runs_into_body(next, eats):
 		state = State.OVER
+		crashed.emit()
 		return
 	dragon.tick(eats)
 	if eats:
 		score += 1
 		food = _free_cell()
+		ate.emit(next)
 
 
 func _runs_into_body(next: Vector2i, eats: bool) -> bool:

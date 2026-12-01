@@ -13,23 +13,36 @@ the dragon's own body ends the run. We want the game to feel festive
 and deliberate: the challenge comes from planning a route as the
 dragon grows.
 
-The board is 48 × 48 cells. The dragon waits for a direction key
-before moving. After a crash, the player can press Enter or Space
-to return to a fresh run.
+Each text level defines its board size: Front Gate is 25 × 17 cells,
+Lantern Rows is 25 × 16, and Inner Shrine is 27 × 16. The dragon waits
+for a direction key before moving. After a crash, the player can
+press Enter or Space to return to a fresh run of the current level.
 
 ## Menu choices
 
-Our planned extensions come from two different groups: Language and
-Content. Both are planned work rather than current game features.
+Our two extensions come from two different groups: Language and
+Content. Both are now built; see "Current verification status" below
+for what has been checked so far and what has not.
 
 | Item | Group | Done when (in our words) |
 | --- | --- | --- |
 | Levels in text files | Language | We can play at least three temple courtyard layouts stored as text files in `levels/`. Each character represents one cell, and a documented legend maps characters to tile kinds. Adding another courtyard requires no code changes. Parser tests load every level and verify that the dragon starts on clear floor without overlapping walls. |
 | Sound as code | Content | A script generates three distinct sound effects: a chime when the dragon eats a peach, a percussion hit when it crashes, and a bell when a run starts. Signals from the rules core trigger playback in the app. The core remains independent of audio nodes. We can regenerate the sounds and hear all three during play. |
 
-The courtyard levels will change the routes available to the player
+The courtyard levels change the routes available to the player
 while keeping the same movement and collision rules. The sounds
-will make eating, starting, and crashing easier to recognize.
+make eating, starting, and crashing easier to recognize.
+
+- **Levels in text files.** Three courtyards live in `levels/`:
+  `01_front_gate.txt`, `02_lantern_rows.txt`, and `03_inner_shrine.txt`.
+  `core/level.gd` reads each file into a `Board` and a spawn cell. The
+  game lists the folder when it starts, so a new file is a new level
+  with no code change. Press **N** while waiting to start, or after a
+  crash, to move to the next level. The order follows the file names.
+- **Sound as code.** `scripts/sounds.ts` synthesizes `sounds/start.wav`
+  (bell), `sounds/eat.wav` (chime), and `sounds/crash.wav` (percussion
+  hit). `Session` emits `started`, `ate`, and `crashed`, and
+  `app/main.gd` connects them to three `AudioStreamPlayer` nodes.
 
 ## Words we use
 
@@ -49,6 +62,10 @@ will make eating, starting, and crashing easier to recognize.
 | steer | Submit a direction; an accepted first direction starts the run | `Session.steer()` |
 | crash | Attempting to enter a solid cell or a body cell that remains occupied | `Session.tick()` |
 | seed | The starting value used to reproduce random food placement | The seed passed to `Session` |
+| level | One courtyard layout, read from a text file in `levels/` | `Level` in `core/level.gd` |
+| legend | Which tile kind each level character makes | `Level.LEGEND` |
+| spawn | The cell marked `@`, where the dragon's head starts | `Level.spawn` |
+| started, ate, crashed | What a session announces as it happens | Signals on `Session` |
 
 ## Where things live
 
@@ -61,6 +78,8 @@ will make eating, starting, and crashing easier to recognize.
 - `core/session.gd` owns the board, dragon, food, score, and run state.
   It decides when food is eaten and when a collision ends the run.
 - `core/kit.gd` chooses the model piece and rotation for each body cell.
+- `core/level.gd` reads a level file into a board and a spawn cell, and
+  reports a clear error for a bad file.
 
 The rules do not depend on engine nodes, keyboard input, audio
 playback, or the screen.
@@ -74,10 +93,14 @@ the resulting body, food, score, and status message.
 `app/stage.gd` handles the environment, lighting, ground, and model
 loading.
 
-At present, presentation reads the session's state after updates.
-For Sound as code, we plan to add core signals for run start, food
-collection, and crashes. The app will connect those signals to
-sound playback.
+Presentation reads the session's state after each update. Events
+that need a reaction at the moment they happen arrive as signals:
+`Session` emits `started` when the first accepted direction starts a
+run, `ate(cell)` when the head enters the peach's cell, and `crashed`
+when the next cell is solid or part of the body that stays. The app
+connects these to sound playback each time it creates a session. A
+restart or level change replaces the session, and the old session's
+connections go with it, so sounds never double up.
 
 ### Generated assets
 
@@ -89,8 +112,13 @@ and materials through Blender's Python API.
 - `art/dragon_kit.glb`, which Godot loads and we commit.
 - `art/dragon_kit.blend`, which is generated for inspection and ignored by Git.
 
+`deno task sounds` runs `scripts/sounds.ts`, which rewrites
+`sounds/start.wav`, `sounds/eat.wav`, and `sounds/crash.wav`. We
+commit the `.wav` files and the `.wav.import` files Godot creates
+for them, because the web export needs them.
+
 We change the script and regenerate the assets rather than editing
-the generated GLB by hand.
+the generated GLB or WAV files by hand.
 
 ### Tests
 
@@ -109,9 +137,46 @@ A teammate adding a tile kind should:
 6. Run `deno task art` to regenerate the model kit.
 7. Inspect the tile in Godot and run `deno task ci`.
 
-Once text-file levels are implemented, also add a character to the
-level legend and document it. A new layout using existing tile kinds
-should then require only a new level file.
+To use the new kind in levels, also add a character for it to
+`Level.LEGEND` in `core/level.gd` and to the legend table under
+"Level format". A new layout that uses existing tile kinds needs only
+a new file in `levels/`.
+
+## Level format
+
+One character per cell. Every row must be the same width; blank lines
+are ignored.
+
+| Character | Tile kind | Notes |
+| --- | --- | --- |
+| `#` | wall | solid |
+| `.` | floor | |
+| `@` | floor | the dragon's head at the start; exactly one per level |
+
+The dragon starts heading right, so the three cells left of `@` (the
+rest of its body) and the cell right of it (its first step) must be
+floor. A file that breaks a rule fails to load with an error naming
+the file. Unknown characters and blocked spawns report a row and
+column; width errors name the row, and missing or duplicate spawns
+report the number found.
+
+To add a level, save a new `.txt` file in `levels/` using these
+characters, then run `deno task test`. `tests/level_test.gd` loads every
+file in the folder and checks that it parses, that the whole starting
+body and first step are on floor, and that the first peach lands on
+free floor.
+
+## Sounds
+
+| Sound | File | Plays when | Signal |
+| --- | --- | --- | --- |
+| bell | `sounds/start.wav` | the first accepted direction starts a run | `Session.started` |
+| chime | `sounds/eat.wav` | the head enters the peach's cell | `Session.ate(cell)` |
+| percussion hit | `sounds/crash.wav` | the dragon runs into a wall or its body | `Session.crashed` |
+
+All three are 16-bit mono WAV at 22,050 Hz, built from sine waves,
+envelopes, and a fixed-seed noise generator. Running
+`deno task sounds` again produces byte-identical files.
 
 ## Patterns, and what they bought us
 
@@ -145,6 +210,20 @@ A tile with genuinely new behavior may still require new rules.
 The app reuses the loaded meshes across body segments and ground
 instances. Each segment has its own position and rotation while
 sharing its model resource.
+
+### Observer
+
+`Session` emits `started`, `ate`, and `crashed`, and the app subscribes.
+The rules report what happened without knowing that sound exists, so
+the core stays free of audio nodes and a new reaction, such as a
+particle effect, is a new connection rather than an edit to the rules.
+
+### Data-driven levels
+
+Each courtyard is data in `levels/`, and the game finds the files at
+run time. Adding a layout means adding a file, not editing code
+(open/closed). The cost is that a bad file is only caught when it is
+loaded, which is why every level is loaded by a test.
 
 ### Scripted asset pipeline
 
@@ -197,12 +276,26 @@ tool versions.
 
 ## Current verification status
 
+### Baseline (November 28, 2026)
+
 - The art generation task succeeds.
 - GDScript formatting has been applied.
 - The full local CI task passes.
-- All 27 current rule tests pass.
-- The current game passes a short headless startup check.
-- The two menu extensions are planned, not implemented.
+- All 27 rule tests pass.
+- The game passes a short headless startup check.
+
+### Menu extensions (November 30, 2026)
+
+| Check | Status |
+| --- | --- |
+| Formal test runner (`deno task test`) | Passed in Godot 4.7.2: 40 tests, 0 failures. The 13 additions cover 9 level tests, 3 signal tests, and 1 level-session spawn test. |
+| `deno task fmt` | Passed: 0 files reformatted, 15 left unchanged. |
+| Full `deno task ci` (script checks, boundary, format, lint, import, tests, web export) | Passed on this version, including all 40 tests and the web build. |
+| `deno task sounds` regenerates the three files | Checked: two runs produced byte-identical files. |
+| Local gameplay with agent assistance | All three levels loaded and ran. N cycled through the levels and back to the first. Wall collisions ended runs; Enter and Space restarted into the waiting state with score zero. |
+| Local sound playback | The player confirmed hearing the start, eating, and crash sounds. Agent checks covered generation, signal tests, and playback connections; the agent did not directly hear the speakers. |
+| Web export contents | The build included all three text levels and the three imported sounds. |
+| Same checks on GitHub Pages, including the bell on the first key press | Not yet checked. |
 
 ### Online acceptance — November 28, 2026
 
@@ -239,4 +332,8 @@ not prevent deployment.
 
 The online acceptance record was committed and pushed as
 `8ad1362c76e9ec28ccadb38eeaff0feb9dd2da05` and is available on GitHub.
-The two menu extensions remain future work.
+The two menu extensions pass local CI and the local checks recorded
+above. Their source files, generated sounds, tests, and this updated
+design document are ready for the team to commit and push. Deployment
+of these extensions and their GitHub Pages acceptance remain pending;
+the November 28 online checks apply to the earlier baseline.

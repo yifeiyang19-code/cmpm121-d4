@@ -150,3 +150,44 @@ func test_no_food_is_placed_when_no_cell_is_free() -> void:
 	session.tick()
 	assert_eq(session.score, 1)
 	assert_true(not session.has_food())
+
+
+func test_the_first_arrow_key_emits_started_once() -> void:
+	var session := Session.new(Vector2i(10, 10))
+	var heard := [0]
+	session.started.connect(func() -> void: heard[0] += 1)
+	session.steer(Vector2i.LEFT)
+	assert_eq(heard[0], 0)
+	session.steer(Vector2i.RIGHT)
+	session.steer(Vector2i.UP)
+	assert_eq(heard[0], 1)
+
+
+func test_eating_emits_ate_with_the_peach_cell() -> void:
+	var session := Session.new(Vector2i(10, 10))
+	var cells: Array[Vector2i] = []
+	session.ate.connect(func(cell: Vector2i) -> void: cells.append(cell))
+	session.steer(Vector2i.RIGHT)
+	session.food = session.dragon.next_head()
+	session.tick()
+	session.tick()
+	assert_eq(cells, [Vector2i(6, 5)])
+
+
+func test_a_crash_emits_crashed_once() -> void:
+	var session := Session.new(Vector2i(10, 10))
+	var heard := [0]
+	session.crashed.connect(func() -> void: heard[0] += 1)
+	session.food = Vector2i(1, 1)
+	session.steer(Vector2i.RIGHT)
+	for step in 6:
+		session.tick()
+	assert_eq(session.state, Session.State.OVER)
+	assert_eq(heard[0], 1)
+
+
+func test_a_level_session_starts_at_the_level_spawn() -> void:
+	var level := Level.parse("#########\n#.......#\n#....@..#\n#.......#\n#########")
+	var session := Session.new(level.board.size, 0, level)
+	assert_eq(session.dragon.body, [Vector2i(5, 2), Vector2i(4, 2), Vector2i(3, 2), Vector2i(2, 2)])
+	assert_true(session.board.is_solid(Vector2i(0, 2)))

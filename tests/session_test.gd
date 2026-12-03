@@ -191,5 +191,3 @@ func test_a_level_session_starts_at_the_level_spawn() -> void:
 	var session := Session.new(level.board.size, 0, level)
 	assert_eq(session.dragon.body, [Vector2i(5, 2), Vector2i(4, 2), Vector2i(3, 2), Vector2i(2, 2)])
 	assert_true(session.board.is_solid(Vector2i(0, 2)))
-
-

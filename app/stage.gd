@@ -91,7 +91,8 @@ func _world() -> WorldEnvironment:
 	return world
 
 
-## A low warm sun: long soft shadows read as "late afternoon" and show the shapes.
+## A high red sun: it shines down steeply, so shadows stay short and tucked under the
+## dragon, and its red light warms the gold and lacquer like a festival evening.
 func _sun() -> DirectionalLight3D:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-58, -30, 0)

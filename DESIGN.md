@@ -44,6 +44,15 @@ make eating, starting, and crashing easier to recognize.
   hit). `Session` emits `started`, `ate`, and `crashed`, and
   `app/main.gd` connects them to three `AudioStreamPlayer` nodes.
 
+### Polish after the extensions
+
+The dragon now speeds up as it eats: every peach trims a little time
+off each step until it reaches a top speed at 13 peaches, so a long run
+keeps getting harder. On a restart or level change the camera jumps
+straight to the new dragon instead of gliding over from the old spot.
+The HUD uses larger outlined text and shows a best score that lasts
+across restarts and level changes until the game is closed.
+
 ## Words we use
 
 | Word | Meaning | In code |
@@ -56,6 +65,7 @@ make eating, starting, and crashing easier to recognize.
 | piece | A head, straight body, turning body, or tail model | `Kit.Piece` and `PIECES` |
 | session | One run, including its board, dragon, food, score, and state | `Session` in `core/session.gd` |
 | tick | One discrete step of the rules | `Session.tick()` and `Dragon.tick()` |
+| pace | How many seconds each tick takes; it shrinks as the score grows, down to a fixed fastest value | `Session.tick_seconds()` |
 | food | One peach placed on an unoccupied floor cell | `Session.food` and the food model |
 | score | The number of peaches eaten during the current run | `Session.score` |
 | state | Whether a run is waiting, running, or over | `Session.State` |
@@ -76,7 +86,8 @@ make eating, starting, and crashing easier to recognize.
 - `core/board.gd` stores tile kinds and answers whether a cell is solid.
 - `core/dragon.gd` handles movement, growth, and queued turns.
 - `core/session.gd` owns the board, dragon, food, score, and run state.
-  It decides when food is eaten and when a collision ends the run.
+  It decides when food is eaten, when a collision ends the run, and how
+  fast the run moves.
 - `core/kit.gd` chooses the model piece and rotation for each body cell.
 - `core/level.gd` reads a level file into a board and a spawn cell, and
   reports a clear error for a bad file.
@@ -87,8 +98,9 @@ playback, or the screen.
 ### Presentation and input
 
 `app/main.gd` receives keyboard events and passes directions to the
-session. It advances the session on a fixed tick interval and draws
-the resulting body, food, score, and status message.
+session. It advances the session at the pace `Session.tick_seconds()`
+reports and draws the resulting body, food, score, best score, and
+status message.
 
 `app/stage.gd` handles the environment, lighting, ground, and model
 loading.
@@ -272,7 +284,7 @@ tool versions.
 
 | Claim or question | Source | How we checked it |
 | --- | --- | --- |
-| Lantern emission and strength across glTF export | [Blender 5.2 glTF exporter manual — Emissive](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html#emissive) | The script sets Lantern emission to `#ffb347` with strength `3.0`, and the model generation task succeeds. During the deployed Godot web playtest on November 28, 2026, the exported lanterns visibly glowed. This confirms visible emission after export and import; the rendered intensity was not measured. |
+| Lantern emission and strength across glTF export | [Blender 5.2 glTF exporter manual — Emissive](https://docs.blender.org/manual/en/5.2/addons/scene_gltf2.html#emissive) | The script sets Lantern emission to `#ffb347` with strength `1.5`, and the model generation task succeeds. The November 28, 2026 deployed web playtest used the earlier strength `3.0`, and the exported lanterns visibly glowed; we lowered it to `1.5` on December 3, 2026 because that glow washed out detail. This confirms visible emission after export and import; the rendered intensity was not measured. |
 
 ## Current verification status
 
@@ -295,7 +307,7 @@ tool versions.
 | Local gameplay with agent assistance | All three levels loaded and ran. N cycled through the levels and back to the first. Wall collisions ended runs; Enter and Space restarted into the waiting state with score zero. |
 | Local sound playback | The player confirmed hearing the start, eating, and crash sounds. Agent checks covered generation, signal tests, and playback connections; the agent did not directly hear the speakers. |
 | Web export contents | The build included all three text levels and the three imported sounds. |
-| Same checks on GitHub Pages, including the bell on the first key press | Not yet checked. |
+| Same checks on GitHub Pages, including the bell on the first key press | Checked by Aayan on December 2, 2026 in Chrome: all three levels, N, scoring, crashes, restart, and all three sounds worked. |
 
 ### Online acceptance — November 28, 2026
 
@@ -318,9 +330,12 @@ retested online in this session; their evidence remains the passing
 local rule tests. The visual checks cover the observed play sequences,
 not every possible body arrangement.
 
-Two presentation improvements remain: the strong lantern glow washes
-out some detail, and part of the dragon can be clipped by the edge of
-a narrow browser window after restarting.
+Both presentation issues found in this test are now fixed. The camera
+used to glide slowly from its old position after a restart, which could
+leave part of the dragon outside a narrow browser window; it now snaps
+straight to the dragon on restart and level change. The lantern glow
+that washed out detail was softened from strength `3.0` to `1.5`, and
+the eye glow from `4.0` to `2.5`.
 
 ### Release status
 
@@ -333,7 +348,6 @@ not prevent deployment.
 The online acceptance record was committed and pushed as
 `8ad1362c76e9ec28ccadb38eeaff0feb9dd2da05` and is available on GitHub.
 The two menu extensions pass local CI and the local checks recorded
-above. Their source files, generated sounds, tests, and this updated
-design document are ready for the team to commit and push. Deployment
-of these extensions and their GitHub Pages acceptance remain pending;
-the November 28 online checks apply to the earlier baseline.
+above, and Aayan checked them on GitHub Pages on December 2, 2026 (see
+"Current verification status"). The November 28 online checks above
+apply to the earlier baseline.

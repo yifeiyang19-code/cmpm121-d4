@@ -91,8 +91,8 @@ def make_materials():
     PALETTE.update({
         "r": pbr_material("Lacquer", "#c41e3a", roughness=0.35),
         "*": pbr_material("Gold", "#f2bf3a", metallic=1.0, roughness=0.3),
-        "e": pbr_material("Eye", "#ffb22e", emission="#ffa21a", strength=4.0),
-        "l": pbr_material("Lantern", "#ffcf6b", emission="#ffb347", strength=3.0),
+        "e": pbr_material("Eye", "#ffb22e", emission="#ffa21a", strength=2.5),
+        "l": pbr_material("Lantern", "#ffcf6b", emission="#ffb347", strength=1.5),
         "s": pbr_material("Night Stone", "#5b6070", roughness=0.85),
         "p": pbr_material("Petal", "#e7a3b8", roughness=0.7),
         "w": pbr_material("Plaster", "#e8e2d4", roughness=0.9),

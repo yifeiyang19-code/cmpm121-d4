@@ -94,11 +94,11 @@ func _world() -> WorldEnvironment:
 ## A low warm sun: long soft shadows read as "late afternoon" and show the shapes.
 func _sun() -> DirectionalLight3D:
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, 35, 0)
-	sun.light_color = Color("ffd2a1")
-	sun.light_energy = 1.6
+	sun.rotation_degrees = Vector3(-58, -30, 0)
+	sun.light_color = Color("ff5555")
+	sun.light_energy = 1.0
 	sun.shadow_enabled = true
-	sun.shadow_blur = 1.5
+	sun.shadow_blur = 2.0
 	sun.directional_shadow_max_distance = 60.0
 	return sun
 

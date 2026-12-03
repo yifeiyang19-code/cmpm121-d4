@@ -11,6 +11,11 @@ signal crashed
 enum State { WAITING, RUNNING, OVER }
 
 const NO_FOOD := Vector2i(-1, -1)
+## Pace of the run: each peach shaves SPEEDUP_PER_PEACH off the time between steps,
+## until the dragon reaches FASTEST_TICK_SECONDS (score 13 with these numbers).
+const START_TICK_SECONDS := 0.1
+const FASTEST_TICK_SECONDS := 0.05
+const SPEEDUP_PER_PEACH := 0.004
 
 var board: Board
 var dragon: Dragon
@@ -47,9 +52,15 @@ func has_food() -> bool:
 	return food != NO_FOOD
 
 
-## One step of the rules. TODO for D4: food, growth, and collisions with the dragon's
-## own body and with solid tiles (board.is_solid). Each needs the dragon and something
-## else, which is why they go here rather than in Dragon.tick.
+## Seconds between steps right now. The run gets faster as the score grows, so a long
+## run keeps getting harder, but never faster than FASTEST_TICK_SECONDS.
+func tick_seconds() -> float:
+	return maxf(FASTEST_TICK_SECONDS, START_TICK_SECONDS - score * SPEEDUP_PER_PEACH)
+
+
+## One step of the rules: move, eat, or crash into a solid tile or the dragon's own body.
+## Each of these needs the dragon and something else, which is why they live here
+## rather than in Dragon.tick.
 func tick() -> void:
 	if state != State.RUNNING:
 		return

@@ -3,7 +3,6 @@
 extends Node3D
 
 const GRID := Vector2i(48, 48)  # your call: bigger grids make the dragon feel finer
-const TICK_SECONDS := 0.1
 const CAMERA_OFFSET := Vector3(0, 11, 7.5)  # above and behind the head
 const DIRECTIONS := {
 	"ui_up": Vector2i.UP,
@@ -57,8 +56,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if session.state == Session.State.RUNNING:
 		_clock += delta
-	while _clock >= TICK_SECONDS and session.state == Session.State.RUNNING:
-		_clock -= TICK_SECONDS
+	# The session sets the pace, so ask it every step: a peach can speed up the next one.
+	while _clock >= session.tick_seconds() and session.state == Session.State.RUNNING:
+		_clock -= session.tick_seconds()
 		session.tick()
 		_draw_dragon()
 		_draw_food_and_score()
@@ -69,6 +69,11 @@ func _process(delta: float) -> void:
 func _build_stage() -> void:
 	_show_board()
 	add_child(camera)
+	_snap_camera()
+
+
+## Jump straight to the head with no glide, for when the dragon appears somewhere new.
+func _snap_camera() -> void:
 	camera.position = _center(session.dragon.body[0]) + CAMERA_OFFSET
 
 
@@ -128,6 +133,7 @@ func _draw_food_and_score() -> void:
 
 func _restart() -> void:
 	_new_session()
+	_snap_camera()
 	_draw_dragon()
 	_draw_food_and_score()
 
@@ -137,6 +143,7 @@ func _next_level() -> void:
 		return
 	level_index = (level_index + 1) % levels.size()
 	_new_session()
+	_snap_camera()
 	_show_board()
 	_draw_dragon()
 	_draw_food_and_score()

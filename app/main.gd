@@ -25,6 +25,7 @@ var stage: Node3D
 var start_sound := AudioStreamPlayer.new()
 var eat_sound := AudioStreamPlayer.new()
 var crash_sound := AudioStreamPlayer.new()
+var best := 0  # highest score since the game opened; survives restarts and level changes
 var _clock := 0.0
 
 
@@ -107,16 +108,26 @@ func _build_hud() -> void:
 	add_child(food)
 	var hud := CanvasLayer.new()
 	add_child(hud)
+	_style_label(score_label)
 	score_label.position = Vector2(16, 16)
 	hud.add_child(score_label)
-	message_label.position = Vector2(16, 44)
+	_style_label(message_label)
+	message_label.position = Vector2(16, 64)
 	hud.add_child(message_label)
+
+
+## Large white text with a thick black outline, readable over sky, grass and dragon alike.
+func _style_label(label: Label) -> void:
+	label.add_theme_font_size_override("font_size", 28)
+	label.add_theme_constant_override("outline_size", 8)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
 
 
 func _draw_food_and_score() -> void:
 	food.visible = session.has_food()
 	food.position = _center(session.food)
-	score_label.text = "Score: %d" % session.score
+	best = maxi(best, session.score)
+	score_label.text = "Score: %d   Best: %d" % [session.score, best]
 	match session.state:
 		Session.State.WAITING:
 			message_label.text = (
